@@ -43,6 +43,7 @@
 </div>
 
 <main>
+  <section id="stats" class="stats"></section>
   <section id="summary" class="summary"></section>
   <section id="mapWrap" class="hidden">
     <div id="map"></div>
@@ -82,37 +83,83 @@
 <div id="sheetBackdrop" class="backdrop hidden"></div>
 <aside id="filterSheet" class="sheet hidden" aria-label="Filters">
   <div class="sheet-head"><h2>Filters</h2><button id="sheetClose" class="icon-btn">✕</button></div>
-  <label>Source
-    <select id="fSource"><option value="">All sources</option><option>NoBroker</option><option>Magicbricks</option><option>99acres</option><option>Facebook</option></select>
+
+  <h3 class="f-head">Areas</h3>
+  <div class="chip-wrap" id="sheetAreas"></div>
+
+  <h3 class="f-head">Budget (rent + maintenance)</h3>
+  <div class="chip-wrap" id="budgetPresets">
+    <button class="chip" data-budget="15000">≤ ₹15k</button>
+    <button class="chip" data-budget="18000">≤ ₹18k</button>
+    <button class="chip" data-budget="20000">≤ ₹20k</button>
+    <button class="chip" data-budget="23000">≤ ₹23k (incl. close)</button>
+  </div>
+  <label class="range-label">Max <output id="budgetOut">₹20,000</output>/month
+    <input type="range" id="fBudgetRange" min="8000" max="23000" step="500" value="20000">
   </label>
-  <label>Budget
-    <select id="fBudget">
-      <option value="20000">Up to ₹20,000</option>
-      <option value="23000">Up to ₹23,000 (incl. close ones)</option>
-      <option value="999999">Any budget</option>
-    </select>
-  </label>
-  <label>Furnishing
-    <select id="fFurn"><option value="">Any</option><option>Unfurnished</option><option>Semi-furnished</option><option>Furnished</option></select>
-  </label>
+  <label class="check"><input type="checkbox" id="fMaintIncl"> Maintenance included only (where stated)</label>
+
+  <h3 class="f-head">Source</h3>
+  <div class="chip-wrap" id="sourceChips">
+    <button class="chip" data-source="NoBroker">NoBroker</button>
+    <button class="chip" data-source="Magicbricks">Magicbricks</button>
+    <button class="chip" data-source="99acres">99acres</button>
+    <button class="chip" data-source="Facebook">Facebook</button>
+  </div>
+
+  <h3 class="f-head">Furnishing</h3>
+  <div class="chip-wrap" id="furnChips">
+    <button class="chip" data-furn="Unfurnished">Unfurnished</button>
+    <button class="chip" data-furn="Semi-furnished">Semi-furnished</button>
+    <button class="chip" data-furn="Furnished">Furnished</button>
+  </div>
+
+  <h3 class="f-head">Society &amp; amenities</h3>
   <label class="check"><input type="checkbox" id="fGated"> Gated society only</label>
-  <label>Move-in
-    <select id="fMove">
-      <option value="2027-02-01">Available by 1 Feb 2027</option>
-      <option value="2027-01-31">Available by 31 Jan 2027</option>
-      <option value="">Any date</option>
+  <div class="chip-wrap" id="amenChips">
+    <button class="chip" data-amen="lift">Lift</button>
+    <button class="chip" data-amen="parking">Parking</button>
+    <button class="chip" data-amen="power backup">Power backup</button>
+    <button class="chip" data-amen="security">Security</button>
+    <button class="chip" data-amen="clubhouse|gym|pool|swimming">Clubhouse / Gym / Pool</button>
+  </div>
+
+  <h3 class="f-head">Tenant fit</h3>
+  <label class="check"><input type="checkbox" id="fBachelors"> Bachelors-welcome only</label>
+  <label class="check"><input type="checkbox" id="fHideFamily"> Hide family-only</label>
+
+  <h3 class="f-head">Availability</h3>
+  <div class="chip-wrap" id="moveChips">
+    <button class="chip" data-move="now">Available now</button>
+    <button class="chip" data-move="2027-01-31">By 31 Jan 2027</button>
+    <button class="chip" data-move="2027-02-01">By 1 Feb 2027</button>
+    <button class="chip" data-move="">Any date</button>
+  </div>
+
+  <h3 class="f-head">Deposit &amp; brokerage</h3>
+  <label>Max deposit
+    <select id="fDeposit">
+      <option value="">Any deposit</option>
+      <option value="25000">Up to ₹25,000</option>
+      <option value="50000">Up to ₹50,000</option>
+      <option value="75000">Up to ₹75,000</option>
+      <option value="100000">Up to ₹1,00,000</option>
     </select>
   </label>
-  <label>Sort
+  <label class="check"><input type="checkbox" id="fNoBrokerage"> Brokerage-free only (where stated)</label>
+
+  <label>Sort by
     <select id="fSort">
       <option value="fit">Best fit (bachelors-welcome first)</option>
       <option value="rentAsc">Rent: low to high</option>
       <option value="rentDesc">Rent: high to low</option>
-      <option value="new">Newest first</option>
+      <option value="new">Newest posted</option>
+      <option value="depositAsc">Deposit: low to high</option>
     </select>
   </label>
+
   <div class="sheet-actions">
-    <button id="filterReset" class="ghost">Reset</button>
+    <button id="filterReset" class="ghost">Clear all</button>
     <button id="filterApply" class="primary">Show flats</button>
   </div>
 </aside>

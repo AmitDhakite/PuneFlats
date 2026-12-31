@@ -1,40 +1,68 @@
 "use strict";
 const AREAS=["Kharadi","Keshav Nagar","Wagholi","Mundhwa","Hadapsar","Chandan Nagar","Vadgaon Sheri","Viman Nagar"];
 const AREA_COORDS={"Kharadi":[18.5516,73.9436],"Keshav Nagar":[18.5353,73.9397],"Wagholi":[18.5793,73.9787],"Mundhwa":[18.5362,73.9258],"Hadapsar":[18.5089,73.9260],"Chandan Nagar":[18.5620,73.9080],"Vadgaon Sheri":[18.5520,73.9140],"Viman Nagar":[18.5679,73.9143]};
-const LANDMARKS=[["EON IT Park",18.5550,73.9510],["World Trade Center",18.5480,73.9410],["Phoenix Marketcity",18.5622,73.9167]];
+const LANDMARKS=[["EON IT Park",18.5550,73.9510],["World Trade Center",18.5480,73.9410],["Phoenix Marketcity",18.5622,73.9167],["Kharadi Bypass",18.5455,73.9530]];
 const $=id=>document.getElementById(id);
 const store={get(k,d){try{const v=localStorage.getItem("pf_"+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem("pf_"+k,JSON.stringify(v))}catch(e){}}};
-let listings=[],tab="all",view="list",map=null,markers=[];
-let state=store.get("state",{}); // id -> {s:'short'|'rej',note:''}
-let activeAreas=new Set(store.get("areas",["Kharadi","Keshav Nagar"]));
+let listings=[],tab="all",view="list",map=null,markers=[],updatedLabel="";
+let state=store.get("state",{});
 let userFb=store.get("userFb",[]);
+const DEFAULT_F={areas:["Kharadi","Keshav Nagar"],sources:[],budget:20000,maintIncl:false,furn:[],gated:false,amen:[],bachelors:false,hideFamily:false,move:"2027-02-01",deposit:"",noBrokerage:false,sort:"fit",q:""};
+let F=Object.assign({},DEFAULT_F,store.get("filters",{}));
+if(!Array.isArray(F.areas)||!F.areas.length)F.areas=[...DEFAULT_F.areas];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const inr=n=>n?"₹"+Number(n).toLocaleString("en-IN"):"—";
 function total(l){return (l.rent||0)+(l.maintenance||0)}
-function tenantFit(l){const t=(l.tenant||"").toLowerCase();if(/couplefamily|family, company/.test(t))return"family";if(/family only|family$|families only/.test(t)&&!/bachelor|single|all|anyone/.test(t))return"family";if(/bachelor|single|all|couple|anyone/.test(t))return"bachelors";return"unknown"}
+function tenantFit(l){const t=(l.tenant||"").toLowerCase();if(/bachelor|single|all|couple|anyone/.test(t))return"bachelors";if(/family|families/.test(t))return"family";return"unknown"}
 function availDate(l){if(!l.availableFrom||/immediate|now/i.test(l.availableFrom))return"2026-01-01";const d=new Date(l.availableFrom);return isNaN(d)?"2026-01-01":d.toISOString().slice(0,10)}
-function filters(){return{source:$("fSource").value,budget:+$("fBudget").value,furn:$("fFurn").value,gated:$("fGated").checked,move:$("fMove").value,sort:$("fSort").value,q:$("search").value.trim().toLowerCase()}}
+function depositNum(l){return typeof l.deposit==="number"?l.deposit:null}
+function amenText(l){return ((l.amenities||"")+" "+(l.notes||"")+" "+(l.title||"")).toLowerCase()}
+function amenMatch(l,pat){
+  const t=amenText(l);
+  if(pat==="power backup")return /power backup|generator|electric backup|inverter|backup/.test(t);
+  if(pat==="security")return /security|watchman|cctv|guard|gated/.test(t)||l.gated==="yes";
+  return new RegExp(pat).test(t);
+}
+function saveF(){store.set("filters",F)}
+function activeFilterCount(){
+  let n=0;
+  if(F.areas.length!==2||!F.areas.includes("Kharadi")||!F.areas.includes("Keshav Nagar"))n++;
+  n+=F.sources.length+F.furn.length+F.amen.length;
+  if(F.budget!==20000)n++;
+  if(F.maintIncl)n++;if(F.gated)n++;if(F.bachelors)n++;if(F.hideFamily)n++;
+  if(F.move!=="2027-02-01")n++;if(F.deposit)n++;if(F.noBrokerage)n++;if(F.q)n++;
+  return n;
+}
 function visible(){
-  const f=filters();let arr=listings.concat(userFb);
+  let arr=listings.concat(userFb);
   arr=arr.filter(l=>{
     const st=state[l.id]?.s;
     if(tab==="shortlisted"&&st!=="short")return false;
     if(tab==="rejected"&&st!=="rej")return false;
     if(tab==="facebook"&&l.source!=="Facebook")return false;
     if(tab!=="rejected"&&st==="rej")return false;
-    if(tab==="all"||tab==="facebook"){if(activeAreas.size&&!activeAreas.has(l.area))return false;}
-    if(f.source&&l.source!==f.source)return false;
-    if(tab!=="shortlisted"&&tab!=="rejected"&&total(l)>f.budget)return false;
-    if(f.furn&&l.furnishing!==f.furn)return false;
-    if(f.gated&&l.gated!=="yes")return false;
-    if(f.move&&tab!=="shortlisted"&&tab!=="rejected"&&availDate(l)>f.move)return false;
-    if(f.q&&!(l.title+" "+l.area+" "+(l.address||"")).toLowerCase().includes(f.q))return false;
+    const scoped=tab==="all"||tab==="facebook";
+    if(scoped&&F.areas.length&&!F.areas.includes(l.area))return false;
+    if(F.sources.length&&!F.sources.includes(l.source))return false;
+    if(scoped&&total(l)>F.budget)return false;
+    if(F.maintIncl&&l.maintenance!==0)return false;
+    if(F.furn.length&&!F.furn.includes(l.furnishing))return false;
+    if(F.gated&&l.gated!=="yes")return false;
+    if(F.amen.length&&!F.amen.every(a=>amenMatch(l,a)))return false;
+    if(F.bachelors&&tenantFit(l)!=="bachelors")return false;
+    if(F.hideFamily&&tenantFit(l)==="family")return false;
+    if(scoped&&F.move==="now"&&availDate(l)>"2026-12-31")return false;
+    if(scoped&&F.move&&F.move!=="now"&&availDate(l)>F.move)return false;
+    if(F.deposit){const d=depositNum(l);if(d===null||d>+F.deposit)return false}
+    if(F.noBrokerage&&l.brokerage)return false;
+    if(F.q&&!(l.title+" "+l.area+" "+(l.society||"")+" "+(l.address||"")).toLowerCase().includes(F.q))return false;
     return true;
   });
   const fitScore=l=>tenantFit(l)==="bachelors"?0:tenantFit(l)==="unknown"?1:2;
-  if(f.sort==="rentAsc")arr.sort((a,b)=>total(a)-total(b));
-  else if(f.sort==="rentDesc")arr.sort((a,b)=>total(b)-total(a));
-  else if(f.sort==="new")arr.sort((a,b)=>String(b.posted||"").localeCompare(String(a.posted||"")));
+  if(F.sort==="rentAsc")arr.sort((a,b)=>total(a)-total(b));
+  else if(F.sort==="rentDesc")arr.sort((a,b)=>total(b)-total(a));
+  else if(F.sort==="new")arr.sort((a,b)=>String(b.posted||"").localeCompare(String(a.posted||""))||total(a)-total(b));
+  else if(F.sort==="depositAsc")arr.sort((a,b)=>(depositNum(a)??1e9)-(depositNum(b)??1e9));
   else arr.sort((a,b)=>fitScore(a)-fitScore(b)||(total(a)>20000)-(total(b)>20000)||total(a)-total(b));
   return arr;
 }
@@ -65,10 +93,32 @@ function card(l){
     <div class="actions">
       <button class="btn short ${st==="short"?"on":""}" data-act="short" data-id="${esc(l.id)}">${st==="short"?"★ Shortlisted":"☆ Shortlist"}</button>
       <button class="btn reject" data-act="rej" data-id="${esc(l.id)}">${st==="rej"?"Restore":"Reject"}</button>
-      <a class="btn primary" target="_blank" rel="noopener noreferrer" href="${esc(l.url)}">Contact / View exact listing</a>
+      <a class="btn primary" target="_blank" rel="noopener noreferrer" href="${esc(l.url)}">Listing</a>
       ${mapsBtn(l)}
       ${contactIds.has(l.id)?`<button class="btn" data-contact="${esc(l.id)}">🔒 Show contact</button>`:""}
     </div></article>`;
+}
+function renderStats(){
+  const all=listings.concat(userFb).filter(l=>state[l.id]?.s!=="rej");
+  const bySrc={},byArea={};
+  for(const l of all){bySrc[l.source]=(bySrc[l.source]||0)+1;byArea[l.area]=(byArea[l.area]||0)+1}
+  $("stats").innerHTML=`<strong>${all.length} flats</strong> · `+
+    Object.entries(bySrc).map(([k,v])=>`${esc(k)} ${v}`).join(" · ")+
+    `<br>`+AREAS.filter(a=>byArea[a]).map(a=>`${esc(a)} ${byArea[a]}`).join(" · ")+
+    (updatedLabel?`<br>Last updated: ${esc(updatedLabel)}`:"");
+}
+function syncFilterUI(){
+  $("search").value=F.q;
+  $("fBudgetRange").value=F.budget;$("budgetOut").textContent=inr(F.budget);
+  document.querySelectorAll("#budgetPresets .chip").forEach(c=>c.classList.toggle("on",+c.dataset.budget===F.budget));
+  document.querySelectorAll("#sourceChips .chip").forEach(c=>c.classList.toggle("on",F.sources.includes(c.dataset.source)));
+  document.querySelectorAll("#furnChips .chip").forEach(c=>c.classList.toggle("on",F.furn.includes(c.dataset.furn)));
+  document.querySelectorAll("#amenChips .chip").forEach(c=>c.classList.toggle("on",F.amen.includes(c.dataset.amen)));
+  document.querySelectorAll("#moveChips .chip").forEach(c=>c.classList.toggle("on",c.dataset.move===F.move));
+  $("fMaintIncl").checked=F.maintIncl;$("fGated").checked=F.gated;
+  $("fBachelors").checked=F.bachelors;$("fHideFamily").checked=F.hideFamily;
+  $("fNoBrokerage").checked=F.noBrokerage;$("fDeposit").value=F.deposit;$("fSort").value=F.sort;
+  renderChips();
 }
 function render(){
   const arr=visible();
@@ -82,12 +132,15 @@ function render(){
   const showMap=view==="map"&&tab!=="compare";
   $("mapWrap").classList.toggle("hidden",!showMap);
   $("list").classList.toggle("hidden",showMap||tab==="compare");
-  const f=filters();let fc=0;if(f.source)fc++;if(f.budget!==20000)fc++;if(f.furn)fc++;if(f.gated)fc++;if(f.move!=="2027-02-01")fc++;
+  const fc=activeFilterCount();
   $("filterCount").textContent=fc;$("filterCount").classList.toggle("hidden",!fc);
+  $("filterApply").textContent="Show "+arr.length+" flat"+(arr.length===1?"":"s");
+  renderStats();
   if(tab==="compare"){renderCompare();$("summary").textContent="";return}
-  $("summary").textContent=arr.length+" flat"+(arr.length===1?"":"s")+" · areas: "+[...activeAreas].join(", ")+" · budget up to "+inr(f.budget);
+  $("summary").textContent=arr.length+" flat"+(arr.length===1?"":"s")+" shown · areas: "+F.areas.join(", ")+" · up to "+inr(F.budget)+(fc?" · "+fc+" filter"+(fc>1?"s":"")+" active":"");
   if(showMap){renderMap(arr);return}
-  if(!arr.length){$("list").innerHTML=`<div class="card empty">No flats match. Try adding nearby areas above, widening the budget in Filters, or clearing search.</div>`;return}
+  if(!arr.length){$("list").innerHTML=`<div class="card empty">No flats match these filters.<br><button class="btn primary" id="clearFiltersEmpty" style="margin-top:12px">Clear all filters</button></div>`;
+    $("clearFiltersEmpty").onclick=clearFilters;return}
   let html="",overStarted=false;
   for(const l of arr){
     if(total(l)>20000&&!overStarted&&(tab==="all"||tab==="facebook")){html+=`<h2 class="section-title">Over budget but close (₹20,001–₹23,000)</h2>`;overStarted=true}
@@ -95,10 +148,11 @@ function render(){
   }
   $("list").innerHTML=html;
 }
+function clearFilters(){F=JSON.parse(JSON.stringify(DEFAULT_F));saveF();syncFilterUI();render()}
 function renderCompare(){
   const arr=listings.concat(userFb).filter(l=>state[l.id]?.s==="short");
   if(!arr.length){$("compareWrap").innerHTML=`<div class="card empty">Shortlist a few flats first, then compare them here side by side.</div>`;return}
-  const rows=[["Flat",l=>esc(l.title)],["Rent",l=>inr(l.rent)+"/mo"],["Maintenance",l=>l.maintenance?inr(l.maintenance):"Not stated"],["Total",l=>inr(total(l))+"/mo"],["Deposit",l=>typeof l.deposit==="number"?inr(l.deposit):esc(l.deposit||"Not stated")],["Area",l=>esc(l.area)],["Furnishing",l=>esc(l.furnishing||"—")],["Gated",l=>esc(l.gated||"unknown")],["Available",l=>esc(l.availableFrom||"Not stated")],["Tenant fit",l=>tenantFit(l)],["Source",l=>esc(l.source)],["Listing",l=>`<a target="_blank" rel="noopener noreferrer" href="${esc(l.url)}">Contact / View exact listing</a>`]];
+  const rows=[["Flat",l=>esc(l.title)],["Rent",l=>inr(l.rent)+"/mo"],["Maintenance",l=>l.maintenance===0?"Included":l.maintenance?inr(l.maintenance):"Not stated"],["Total",l=>inr(total(l))+"/mo"],["Deposit",l=>typeof l.deposit==="number"?inr(l.deposit):esc(l.deposit||"Not stated")],["Area",l=>esc(l.area)],["Furnishing",l=>esc(l.furnishing||"—")],["Gated",l=>esc(l.gated||"unknown")],["Available",l=>esc(l.availableFrom||"Not stated")],["Tenant fit",l=>tenantFit(l)],["Brokerage",l=>l.brokerage?"Yes":"No / not stated"],["Source",l=>esc(l.source)],["Listing",l=>`<a target="_blank" rel="noopener noreferrer" href="${esc(l.url)}">Listing</a>`]];
   $("compareWrap").innerHTML=`<div style="overflow-x:auto"><table class="compare"><tr><th></th>${arr.map(l=>`<th>${esc(l.society||l.title)}</th>`).join("")}</tr>${rows.map(([k,fn])=>`<tr><th>${k}</th>${arr.map(l=>`<td>${fn(l)}</td>`).join("")}</tr>`).join("")}</table></div>`;
 }
 function jitter(id){let h=0;for(const c of id)h=(h*31+c.charCodeAt(0))%10000;return[((h%100)-50)/4000,(((h/100|0)%100)-50)/4000]}
@@ -144,34 +198,60 @@ document.addEventListener("click",e=>{
 $("tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(!b)return;tab=b.dataset.tab;document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x===b));render()});
 $("viewList").onclick=()=>{view="list";$("viewList").classList.add("active");$("viewMap").classList.remove("active");render()};
 $("viewMap").onclick=()=>{view="map";$("viewMap").classList.add("active");$("viewList").classList.remove("active");render()};
-$("search").addEventListener("input",render);
-function renderChips(){
-  $("areaChips").innerHTML=AREAS.map(a=>{
-    const n=listings.concat(userFb).filter(l=>l.area===a&&state[l.id]?.s!=="rej").length;
-    return `<button class="chip ${activeAreas.has(a)?"on":""}" data-area="${esc(a)}">${esc(a)} · ${n}</button>`;
-  }).join("");
+$("search").addEventListener("input",e=>{F.q=e.target.value.trim().toLowerCase();saveF();render()});
+function areaChipHTML(a){
+  const n=listings.concat(userFb).filter(l=>l.area===a&&state[l.id]?.s!=="rej").length;
+  return `<button class="chip ${F.areas.includes(a)?"on":""}" data-area="${esc(a)}">${esc(a)} · ${n}</button>`;
 }
-$("areaChips").addEventListener("click",e=>{const b=e.target.closest("[data-area]");if(!b)return;const a=b.dataset.area;activeAreas.has(a)?activeAreas.delete(a):activeAreas.add(a);if(!activeAreas.size)activeAreas.add("Kharadi");store.set("areas",[...activeAreas]);renderChips();render()});
+function renderChips(){
+  $("areaChips").innerHTML=AREAS.map(areaChipHTML).join("");
+  $("sheetAreas").innerHTML=AREAS.map(areaChipHTML).join("");
+}
+function toggleArea(a){
+  F.areas=F.areas.includes(a)?F.areas.filter(x=>x!==a):[...F.areas,a];
+  if(!F.areas.length)F.areas=["Kharadi"];
+  saveF();syncFilterUI();render();
+}
+$("areaChips").addEventListener("click",e=>{const b=e.target.closest("[data-area]");if(b)toggleArea(b.dataset.area)});
+$("sheetAreas").addEventListener("click",e=>{const b=e.target.closest("[data-area]");if(b)toggleArea(b.dataset.area)});
+function chipToggle(containerId,attr,key){
+  $(containerId).addEventListener("click",e=>{
+    const b=e.target.closest("[data-"+attr+"]");if(!b)return;
+    const v=b.dataset[attr];
+    F[key]=F[key].includes(v)?F[key].filter(x=>x!==v):[...F[key],v];
+    saveF();syncFilterUI();render();
+  });
+}
+chipToggle("sourceChips","source","sources");
+chipToggle("furnChips","furn","furn");
+chipToggle("amenChips","amen","amen");
+$("budgetPresets").addEventListener("click",e=>{const b=e.target.closest("[data-budget]");if(!b)return;F.budget=+b.dataset.budget;saveF();syncFilterUI();render()});
+$("fBudgetRange").addEventListener("input",e=>{F.budget=+e.target.value;$("budgetOut").textContent=inr(F.budget);
+  document.querySelectorAll("#budgetPresets .chip").forEach(c=>c.classList.toggle("on",+c.dataset.budget===F.budget));saveF();render()});
+$("moveChips").addEventListener("click",e=>{const b=e.target.closest("[data-move]");if(!b)return;F.move=b.dataset.move;saveF();syncFilterUI();render()});
+for(const [id,key] of [["fMaintIncl","maintIncl"],["fGated","gated"],["fBachelors","bachelors"],["fHideFamily","hideFamily"],["fNoBrokerage","noBrokerage"]])
+  $(id).addEventListener("change",e=>{F[key]=e.target.checked;saveF();render()});
+$("fDeposit").addEventListener("change",e=>{F.deposit=e.target.value;saveF();render()});
+$("fSort").addEventListener("change",e=>{F.sort=e.target.value;saveF();render()});
 const sheet=$("filterSheet"),backdrop=$("sheetBackdrop");
-function openSheet(o){sheet.classList.toggle("hidden",!o);backdrop.classList.toggle("hidden",!o)}
+function openSheet(o){sheet.classList.toggle("hidden",!o);backdrop.classList.toggle("hidden",!o);if(o)syncFilterUI()}
 $("filtersBtn").onclick=()=>openSheet(true);
 $("sheetClose").onclick=()=>openSheet(false);
 backdrop.onclick=()=>openSheet(false);
-$("filterApply").onclick=()=>{openSheet(false);render()};
-$("filterReset").onclick=()=>{$("fSource").value="";$("fBudget").value="20000";$("fFurn").value="";$("fGated").checked=false;$("fMove").value="2027-02-01";$("fSort").value="fit";render()};
-for(const id of["fSource","fBudget","fFurn","fGated","fMove","fSort"])$(id).addEventListener("change",render);
-$("refreshInfoBtn").onclick=()=>toast("Data gathered 31 Dec 2026 from NoBroker, Magicbricks, 99acres & Facebook groups. Confirm rent/availability on the exact listing.");
+$("filterApply").onclick=()=>openSheet(false);
+$("filterReset").onclick=clearFilters;
+$("refreshInfoBtn").onclick=()=>toast("Listings from NoBroker, Magicbricks, 99acres & Facebook groups. Last updated: "+(updatedLabel||"31 Dec 2026")+". Confirm rent/availability on the exact listing.");
 $("fbAdd").onclick=()=>{
   const url=$("fbLink").value.trim();
   if(!/^https?:\/\/(www\.)?facebook\.com\//.test(url)){$("fbMsg").textContent="Paste a valid Facebook post link.";return}
   if(listings.concat(userFb).some(l=>l.url===url)){$("fbMsg").textContent="That post is already in the list.";return}
   userFb.unshift({id:"fb-user-"+Date.now(),source:"Facebook",title:($("fbSociety").value.trim()||"Facebook group post")+" — 1 BHK",society:$("fbSociety").value.trim(),area:$("fbArea").value.trim()||"Kharadi",rent:+$("fbRent").value||0,maintenance:null,deposit:null,furnishing:$("fbFurn").value,gated:"unknown",tenant:"",availableFrom:"",url,posted:new Date().toISOString().slice(0,10)});
-  store.set("userFb",userFb);$("fbMsg").textContent="Added ✓";renderChips();render();
+  store.set("userFb",userFb);$("fbMsg").textContent="Added ✓";syncFilterUI();render();
 };
 fetch("data/listings.json").then(r=>r.json()).then(d=>{
-  listings=d.listings||d;
-  $("updated").textContent="Listings gathered: "+(d.updated||"31 Dec 2026")+" · "+listings.length+" flats. Shortlist/Reject are saved on this device.";
-  renderChips();render();
+  listings=d.listings||d;updatedLabel=d.updated||"";
+  $("updated").textContent="Listings gathered: "+(updatedLabel||"31 Dec 2026")+" · "+listings.length+" flats. Shortlist/Reject and filters are saved on this device.";
+  syncFilterUI();render();
 }).catch(()=>{$("list").innerHTML=`<div class="card empty">Could not load listings data.</div>`});
 
 // ---- Password-protected contacts (AES-GCM, PBKDF2; ciphertext only in repo) ----

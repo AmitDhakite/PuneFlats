@@ -8,8 +8,8 @@ budget up to ₹20,000/month, move-in around 31 Jan – 1 Feb 2027.
 
 ## Features
 - Real listings from NoBroker, Magicbricks, 99acres and Facebook groups,
-  each with a **Contact / View exact listing** link to the original post
-- Filters: area, source, budget, gated society, furnishing, move-in date, search
+  each with a **Listing** button linking to the exact original post (149 listings)
+- Rich filters (bottom sheet, live count, clear all, saved on device): areas with counts, source, budget slider + presets, maintenance-included, furnishing, gated, amenities (lift/parking/power backup/security/clubhouse-gym-pool), tenant fit, availability/move-in, max deposit, brokerage-free, sort (best fit/rent/newest/deposit), search
 - Bachelors-welcome flats ranked first; family-only flagged
 - Over-budget-but-close flats (₹20,001–₹23,000) shown separately
 - Shortlist / Reject (saved on your device), Rejected tab, undo, compare view
@@ -23,4 +23,4 @@ fast — always confirm on the exact listing.
 
 ## Updating listings
 Edit `data/listings.json` and push to `main`; GitHub Pages redeploys
-automatically via `.github/workflows/pages.yml`.
+automatically (Pages deploys from the `main` branch).
