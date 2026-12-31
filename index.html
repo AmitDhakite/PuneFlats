@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pune Flat Hunting — 1 BHK in Kharadi, Keshav Nagar & nearby</title>
+<meta name="description" content="1 BHK flats for rent in Kharadi, Keshav Nagar and nearby Pune areas, up to ₹20,000/month. Shortlist, reject, map view and exact listing links.">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">⌂</div>
+    <div>
+      <h1>Pune Flat Hunting</h1>
+      <p id="subtitle">1 BHK · up to ₹20,000 · Kharadi + Keshav Nagar</p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <button id="refreshInfoBtn" class="icon-btn" title="About this data">ⓘ</button>
+  </div>
+</header>
+
+<nav class="tabs" id="tabs">
+  <button data-tab="all" class="tab active">All flats <span class="count" id="countAll"></span></button>
+  <button data-tab="shortlisted" class="tab">★ Shortlisted <span class="count" id="countShort"></span></button>
+  <button data-tab="rejected" class="tab">Rejected <span class="count" id="countRej"></span></button>
+  <button data-tab="compare" class="tab">Compare</button>
+  <button data-tab="facebook" class="tab">Facebook Groups <span class="count" id="countFb"></span></button>
+</nav>
+
+<div class="sticky-controls">
+  <div class="search-row">
+    <input id="search" type="search" placeholder="Search society or area…" autocomplete="off">
+    <button id="filtersBtn" class="filters-btn">Filters <span id="filterCount" class="badge hidden"></span></button>
+    <div class="view-toggle" role="group" aria-label="View">
+      <button id="viewList" class="active">List</button>
+      <button id="viewMap">Map</button>
+    </div>
+  </div>
+  <div class="area-chips" id="areaChips"></div>
+</div>
+
+<main>
+  <section id="summary" class="summary"></section>
+  <section id="mapWrap" class="hidden">
+    <div id="map"></div>
+    <p class="map-note">Pins show approximate locations unless a society is verified. Tap a pin to see the flat.</p>
+    <div id="mapCard"></div>
+  </section>
+  <section id="list"></section>
+  <section id="compareWrap" class="hidden"></section>
+  <section id="fbExtra" class="hidden">
+    <div class="card fb-form">
+      <h3>Add a Facebook post</h3>
+      <p>Paste a group post link and the basics. It stays saved on this device.</p>
+      <input id="fbLink" type="url" placeholder="Facebook post link">
+      <div class="fb-grid">
+        <input id="fbSociety" type="text" placeholder="Society / locality">
+        <input id="fbArea" type="text" placeholder="Area">
+        <input id="fbRent" type="number" placeholder="Rent ₹">
+        <select id="fbFurn"><option>Unfurnished</option><option>Semi-furnished</option><option>Furnished</option></select>
+      </div>
+      <button id="fbAdd" class="primary">Add post</button>
+      <p id="fbMsg" class="msg"></p>
+    </div>
+    <div class="card warn">
+      <strong>Stay safe:</strong> Facebook group posts are unverified and often broker reposts.
+      Never pay a token or deposit before visiting the flat and meeting the owner.
+      Groups:
+      <a href="https://facebook.com/groups/1223846759040286" target="_blank" rel="noopener noreferrer">Flat and Flatmates | Kharadi | Keshavnagar | Wadgaonsheri | Magarpatta</a> ·
+      <a href="https://facebook.com/groups/1561132440955148" target="_blank" rel="noopener noreferrer">kharadi flat and flatmates Pune</a>
+    </div>
+  </section>
+  <footer>
+    <p>Listings gathered from NoBroker, Magicbricks, 99acres and Facebook groups. Rents and availability change fast — confirm on the exact listing before visiting. Never pay token/deposit before visiting and meeting the owner.</p>
+    <p id="updated"></p>
+  </footer>
+</main>
+
+<div id="sheetBackdrop" class="backdrop hidden"></div>
+<aside id="filterSheet" class="sheet hidden" aria-label="Filters">
+  <div class="sheet-head"><h2>Filters</h2><button id="sheetClose" class="icon-btn">✕</button></div>
+  <label>Source
+    <select id="fSource"><option value="">All sources</option><option>NoBroker</option><option>Magicbricks</option><option>99acres</option><option>Facebook</option></select>
+  </label>
+  <label>Budget
+    <select id="fBudget">
+      <option value="20000">Up to ₹20,000</option>
+      <option value="23000">Up to ₹23,000 (incl. close ones)</option>
+      <option value="999999">Any budget</option>
+    </select>
+  </label>
+  <label>Furnishing
+    <select id="fFurn"><option value="">Any</option><option>Unfurnished</option><option>Semi-furnished</option><option>Furnished</option></select>
+  </label>
+  <label class="check"><input type="checkbox" id="fGated"> Gated society only</label>
+  <label>Move-in
+    <select id="fMove">
+      <option value="2027-02-01">Available by 1 Feb 2027</option>
+      <option value="2027-01-31">Available by 31 Jan 2027</option>
+      <option value="">Any date</option>
+    </select>
+  </label>
+  <label>Sort
+    <select id="fSort">
+      <option value="fit">Best fit (bachelors-welcome first)</option>
+      <option value="rentAsc">Rent: low to high</option>
+      <option value="rentDesc">Rent: high to low</option>
+      <option value="new">Newest first</option>
+    </select>
+  </label>
+  <div class="sheet-actions">
+    <button id="filterReset" class="ghost">Reset</button>
+    <button id="filterApply" class="primary">Show flats</button>
+  </div>
+</aside>
+
+<div id="toast" class="toast hidden"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
