@@ -1,4 +1,5 @@
 "use strict";
+const APP_VERSION="20261231-3";
 const AREAS=["Kharadi","Keshav Nagar","Wagholi","Mundhwa","Hadapsar","Chandan Nagar","Vadgaon Sheri","Viman Nagar"];
 const AREA_COORDS={"Kharadi":[18.5516,73.9436],"Keshav Nagar":[18.5353,73.9397],"Wagholi":[18.5793,73.9787],"Mundhwa":[18.5362,73.9258],"Hadapsar":[18.5089,73.9260],"Chandan Nagar":[18.5620,73.9080],"Vadgaon Sheri":[18.5520,73.9140],"Viman Nagar":[18.5679,73.9143]};
 const LANDMARKS=[["EON IT Park",18.5550,73.9510],["World Trade Center",18.5480,73.9410],["Phoenix Marketcity",18.5622,73.9167],["Kharadi Bypass",18.5455,73.9530]];
@@ -8,8 +9,23 @@ let listings=[],tab="all",view="list",map=null,markers=[],updatedLabel="";
 let state=store.get("state",{});
 let userFb=store.get("userFb",[]);
 const DEFAULT_F={areas:["Kharadi","Keshav Nagar"],sources:[],budget:20000,maintIncl:false,furn:[],gated:false,amen:[],bachelors:false,hideFamily:false,move:"2027-02-01",deposit:"",noBrokerage:false,sort:"fit",q:""};
-let F=Object.assign({},DEFAULT_F,store.get("filters",{}));
-if(!Array.isArray(F.areas)||!F.areas.length)F.areas=[...DEFAULT_F.areas];
+const FILTER_KEY="filters_v2";
+function sanitizeFilters(raw){
+  const f=Object.assign({},DEFAULT_F,(raw&&typeof raw==="object")?raw:{});
+  f.areas=Array.isArray(f.areas)?f.areas.filter(a=>AREAS.includes(a)):[];
+  if(!f.areas.length)f.areas=[...DEFAULT_F.areas];
+  f.sources=Array.isArray(f.sources)?f.sources.filter(s=>["NoBroker","Magicbricks","99acres","Facebook"].includes(s)):[];
+  f.furn=Array.isArray(f.furn)?f.furn.filter(s=>["Unfurnished","Semi-furnished","Furnished"].includes(s)):[];
+  f.amen=Array.isArray(f.amen)?f.amen.filter(s=>typeof s==="string"):[];
+  f.budget=Math.min(23000,Math.max(8000,Number(f.budget)||DEFAULT_F.budget));
+  for(const k of["maintIncl","gated","bachelors","hideFamily","noBrokerage"])f[k]=!!f[k];
+  if(!["now","2027-01-31","2027-02-01",""].includes(f.move))f.move=DEFAULT_F.move;
+  f.deposit=f.deposit?String(f.deposit):"";
+  if(!["fit","rentAsc","rentDesc","new","depositAsc"].includes(f.sort))f.sort="fit";
+  f.q=typeof f.q==="string"?f.q:"";
+  return f;
+}
+let F=sanitizeFilters(store.get(FILTER_KEY,{}));
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const inr=n=>n?"₹"+Number(n).toLocaleString("en-IN"):"—";
 function total(l){return (l.rent||0)+(l.maintenance||0)}
@@ -23,7 +39,7 @@ function amenMatch(l,pat){
   if(pat==="security")return /security|watchman|cctv|guard|gated/.test(t)||l.gated==="yes";
   return new RegExp(pat).test(t);
 }
-function saveF(){store.set("filters",F)}
+function saveF(){store.set(FILTER_KEY,F)}
 function activeFilterCount(){
   let n=0;
   if(F.areas.length!==2||!F.areas.includes("Kharadi")||!F.areas.includes("Keshav Nagar"))n++;
@@ -248,16 +264,17 @@ $("fbAdd").onclick=()=>{
   userFb.unshift({id:"fb-user-"+Date.now(),source:"Facebook",title:($("fbSociety").value.trim()||"Facebook group post")+" — 1 BHK",society:$("fbSociety").value.trim(),area:$("fbArea").value.trim()||"Kharadi",rent:+$("fbRent").value||0,maintenance:null,deposit:null,furnishing:$("fbFurn").value,gated:"unknown",tenant:"",availableFrom:"",url,posted:new Date().toISOString().slice(0,10)});
   store.set("userFb",userFb);$("fbMsg").textContent="Added ✓";syncFilterUI();render();
 };
-fetch("data/listings.json").then(r=>r.json()).then(d=>{
+fetch("data/listings.json?v="+APP_VERSION).then(r=>r.json()).then(d=>{
   listings=d.listings||d;updatedLabel=d.updated||"";
   $("updated").textContent="Listings gathered: "+(updatedLabel||"31 Dec 2026")+" · "+listings.length+" flats. Shortlist/Reject and filters are saved on this device.";
+  if(listings.length&&tab==="all"&&!visible().length){F=sanitizeFilters({});saveF()}
   syncFilterUI();render();
-}).catch(()=>{$("list").innerHTML=`<div class="card empty">Could not load listings data.</div>`});
+}).catch(()=>{$("list").innerHTML=`<div class="card empty">Could not load listings data. Please refresh.</div>`});
 
 // ---- Password-protected contacts (AES-GCM, PBKDF2; ciphertext only in repo) ----
 let contactIds=new Set(), unlockedContacts=null;
 try{const c=sessionStorage.getItem("pf_contacts");if(c)unlockedContacts=JSON.parse(c)}catch(e){}
-fetch("data/contacts.enc.json").then(r=>r.json()).then(b=>{window._encBlob=b;contactIds=new Set(b.ids||[]);render()}).catch(()=>{});
+fetch("data/contacts.enc.json?v="+APP_VERSION).then(r=>r.json()).then(b=>{window._encBlob=b;contactIds=new Set(b.ids||[]);render()}).catch(()=>{});
 async function unlockContacts(){
   if(unlockedContacts)return unlockedContacts;
   const pass=prompt("Enter the contacts passphrase:");
